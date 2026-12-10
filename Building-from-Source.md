@@ -50,7 +50,7 @@ sudo apt-get install -y --no-install-recommends \
   libgit2-dev libfontconfig1-dev libasound2-dev libclang-dev clang \
   libx11-dev libxi-dev libxcursor-dev libxrandr-dev libxinerama-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libegl1-mesa-dev \
-  libgl1-mesa-dev libdbus-1-dev protobuf-compiler libprotobuf-dev
+  libgl1-mesa-dev libdbus-1-dev libwebkit2gtk-4.1-dev protobuf-compiler libprotobuf-dev
 ```
 
 If `rustup` is not installed, install it using the [official Rust installer](https://rustup.rs/); the repository's [Rust installation helper](https://github.com/rkw6086/galaxy/blob/master/script/install_rust) uses that same source. Then install the pinned toolchain:
@@ -69,7 +69,7 @@ export PKG_CONFIG=/usr/bin/pkg-config
 export PROTOC=/usr/bin/protoc
 export PROTOC_INCLUDE=/usr/include
 protoc --version
-CARGO_BUILD_JOBS=2 cargo build --bin galaxy-oss
+CARGO_BUILD_JOBS=2 cargo build --bin galaxy-oss --bin galaxy-intro
 ```
 
 Both Protobuf packages matter: the compiler alone does not provide the complete well-known `.proto` include files that the build uses. `PROTOC_INCLUDE` points at the SDK's include root. Setting `PKG_CONFIG` explicitly avoids accidentally using a different package-manager installation when resolving Ubuntu libraries.
@@ -78,7 +78,7 @@ For Debian package creation and bundled third-party license attribution, install
 
 ```bash
 sudo apt-get install -y --no-install-recommends fakeroot dpkg-dev
-cargo +1.97.1 install --locked cargo-about@0.8.4
+cargo +1.97.1 install --locked cargo-about@0.9.3 --features cli
 ```
 
 `cargo-about` is used by resource/license generation for bundles; it is not an extra provider or cloud service. A plain `cargo build` does not produce a Debian installer. Use the packaging workflow described below when you need one.
@@ -106,15 +106,15 @@ The Windows bootstrap can install Rust, Visual Studio Build Tools, CMake, Inno S
 From the repository root:
 
 ```bash
-cargo build --bin galaxy-oss
+cargo build --bin galaxy-oss --bin galaxy-intro
 ```
 
-The desktop binary is `galaxy-oss`; `galaxy` is the Cargo package name. The workspace's default app run target is also `galaxy-oss`. This distinction matters when selecting `--bin` or bundling an artifact.
+The desktop binary is `galaxy-oss`. The `galaxy-intro` executable beside it plays the welcome animation in a Tauri webview. Ordinary Cargo builds use a checked-in React bundle. When editing the intro, run `npm ci` and `npm run build` in `crates/galaxy_intro/ui`, then commit the updated source and `dist` directory. The Windows intro uses WebView2. On Linux the portable archive needs WebKitGTK 4.1.
 
 For resource-constrained Linux development machines, the repository commonly limits parallel compiler jobs:
 
 ```bash
-CARGO_BUILD_JOBS=2 cargo build --bin galaxy-oss
+CARGO_BUILD_JOBS=2 cargo build --bin galaxy-oss --bin galaxy-intro
 ```
 
 The local agent workflow in `AGENTS.md` verifies feature and bug-fix changes with `cargo build` only. Do not use app launch as a substitute for that required compile check. Native UI behavior still needs manual verification on a suitable target desktop; document separately what was built and what was exercised interactively.
@@ -136,9 +136,9 @@ A plain `cargo build --release` creates compiler output, not a `.deb`, DMG, or W
 
 ## Releases and CI
 
-GitHub Actions builds Windows x64, Linux x64, and Mac ARM concurrently. Pull requests build without official signing or publication. Trusted Nightly and tagged publication require validated source identity and all platform builds to succeed.
+GitHub Actions builds Windows x64, Linux x64, and Mac ARM concurrently. Pull requests build without official signing or publication. Trusted Beta and tagged publication require validated source identity and all platform builds to succeed.
 
-Maintainers publish stable builds by creating an immutable **bare Semantic Version tag**, such as `4.0.1`, from appropriate source in `master`. Consult [the current release procedure](https://github.com/rkw6086/galaxy/blob/master/docs/release-macos.md) before tagging; do not move or reuse an existing version tag. A manually triggered `Build Galaxy` run on `master` creates a rolling Nightly without creating a stable version tag.
+Maintainers publish stable builds by creating an immutable **bare Semantic Version tag**, such as `4.0.1`, from appropriate source in `master`. Consult [the current release procedure](https://github.com/rkw6086/galaxy/blob/master/docs/release-macos.md) before tagging; do not move or reuse an existing version tag. Each push to `master` updates the rolling Beta after the build succeeds. To rebuild it manually, choose **Actions → Build Galaxy → Run workflow** and select `master`.
 
 Native CI caches compiler results, public Cargo downloads, and version-checked packaging tools. Cache misses remain valid cold builds; signing, notarization, resources, and installer verification still run for the current source. Actual cache statistics are in each native job's logs.
 
